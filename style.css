@@ -1,0 +1,190 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 2rem 1rem;
+  background: #f3f4f6;
+  color: #1f2937;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+header,
+main {
+  width: 100%;
+  max-width: 760px;
+  margin-right: auto;
+  margin-left: auto;
+}
+
+header {
+  margin-bottom: 1.25rem;
+}
+
+h1,
+h2,
+p {
+  margin-top: 0;
+}
+
+h1 {
+  margin-bottom: 0;
+  font-size: 1.8rem;
+}
+
+h2 {
+  margin-bottom: 1rem;
+  font-size: 1.2rem;
+}
+
+main > section {
+  margin-bottom: 1rem;
+  padding: 1.25rem;
+  border: 1px solid #e5e7eb;
+  border-radius: 0.75rem;
+  background: #fff;
+  box-shadow: 0 2px 8px rgb(31 41 55 / 6%);
+}
+
+#expense-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+#expense-form > div {
+  display: grid;
+  gap: 0.35rem;
+}
+
+label {
+  font-weight: 600;
+}
+
+input,
+select,
+button {
+  min-height: 2.75rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid #9ca3af;
+  border-radius: 0.4rem;
+  font: inherit;
+}
+
+input,
+select {
+  width: 100%;
+  background: #fff;
+  color: inherit;
+}
+
+button {
+  align-self: end;
+  width: fit-content;
+  border-color: #1d4ed8;
+  background: #1d4ed8;
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button:hover {
+  border-color: #1e40af;
+  background: #1e40af;
+}
+
+input:focus-visible,
+select:focus-visible,
+button:focus-visible {
+  outline: 3px solid #93c5fd;
+  outline-offset: 2px;
+}
+
+#error-message {
+  margin: 0.75rem 0 0;
+  color: #b91c1c;
+}
+
+main > section[aria-label="Expense summary"] {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+[aria-label="Expense summary"] > div {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid #e5e7eb;
+  border-radius: 0.75rem;
+  background: #fff;
+  box-shadow: 0 2px 8px rgb(31 41 55 / 6%);
+}
+
+[aria-label="Expense summary"] h2 {
+  margin-bottom: 0.35rem;
+  color: #4b5563;
+  font-size: 0.95rem;
+}
+
+[aria-label="Expense summary"] p {
+  margin-bottom: 0;
+  font-size: 1.2rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+#month-filter {
+  max-width: 15rem;
+  margin-right: 0.5rem;
+}
+
+#expense-chart {
+  display: block;
+  max-width: 100%;
+}
+
+#expense-list {
+  padding-left: 1.25rem;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+@media (max-width: 560px) {
+  body {
+    padding: 1.25rem 0.75rem;
+  }
+
+  main > section {
+    padding: 1rem;
+  }
+
+  #expense-form {
+    grid-template-columns: 1fr;
+  }
+
+  #expense-form > button {
+    width: 100%;
+  }
+
+  main > section[aria-label="Expense summary"] {
+    grid-template-columns: 1fr;
+  }
+
+  #month-filter {
+    max-width: none;
+    margin: 0 0 0.75rem;
+  }
+
+  #export-csv {
+    width: 100%;
+  }
+}
