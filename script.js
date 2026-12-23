@@ -4,10 +4,46 @@ const CATEGORIES = [
   { name: "Housing", color: "#457b9d" },
   { name: "Bills", color: "#e9c46a" },
   { name: "Health", color: "#8d5a97" },
-  { name: "Shopping", color: "#f4a261" }
+  { name: "Shopping", color: "#f4a261" },
+  { name: "Entertainment", color: "#7b6d8d" },
+  { name: "Other", color: "#6b7280" }
 ];
 
 const expenses = [];
+
+function formatRupees(amountPaise) {
+  const rupees = Math.floor(amountPaise / 100);
+  const paise = String(amountPaise % 100).padStart(2, "0");
+  return `${rupees}.${paise}`;
+}
+
+function isValidDate(date) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    return false;
+  }
+
+  const parsedDate = new Date(`${date}T00:00:00.000Z`);
+  return !Number.isNaN(parsedDate.getTime()) &&
+    parsedDate.toISOString().slice(0, 10) === date;
+}
+
+function parseAmountToPaise(amountText) {
+  const normalizedAmount = String(amountText).trim();
+  if (!/^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(normalizedAmount)) {
+    return null;
+  }
+
+  const [rupeesText, paiseText = ""] = normalizedAmount.split(".");
+  const amountPaise =
+    Number(rupeesText || "0") * 100 +
+    Number((paiseText + "00").slice(0, 2));
+
+  if (!Number.isSafeInteger(amountPaise) || amountPaise <= 0) {
+    return null;
+  }
+
+  return amountPaise;
+}
 
 function populateCategoryDropdown() {
   const categorySelect = document.querySelector("#expense-category");
@@ -26,6 +62,31 @@ function populateCategoryDropdown() {
   }
 }
 
+function addExpense(desc, amountText, category, date) {
+  if (!isValidDate(date)) {
+    return "Enter a valid date.";
+  }
+
+  if (!CATEGORIES.some((item) => item.name === category)) {
+    return "Choose a valid category.";
+  }
+
+  const amountPaise = parseAmountToPaise(amountText);
+  if (amountPaise === null) {
+    return "Enter an amount greater than zero with no more than two decimal places.";
+  }
+
+  expenses.push({
+    description: String(desc).trim(),
+    amountPaise,
+    category,
+    date,
+    currency: "INR"
+  });
+  render();
+  return "";
+}
+
 function render() {
   const expenseList = document.querySelector("#expense-list");
   const emptyListMessage = document.querySelector("#empty-list-message");
@@ -37,7 +98,8 @@ function render() {
   for (const expense of newestFirst) {
     const item = document.createElement("li");
     const details = document.createElement("p");
-    details.textContent = `${expense.date} | ${expense.category} | ${expense.amount}`;
+    details.textContent =
+      `${expense.date} | ${expense.category} | ₹${formatRupees(expense.amountPaise)}`;
     item.append(details);
 
     if (expense.description) {
@@ -49,6 +111,30 @@ function render() {
     expenseList.append(item);
   }
 }
+
+const expenseForm = document.querySelector("#expense-form");
+const errorMessage = document.querySelector("#error-message");
+const dateInput = document.querySelector("#expense-date");
+const today = new Date();
+dateInput.value = [
+  today.getFullYear(),
+  String(today.getMonth() + 1).padStart(2, "0"),
+  String(today.getDate()).padStart(2, "0")
+].join("-");
+
+expenseForm.addEventListener("invalid", (event) => {
+  errorMessage.textContent = event.target.validationMessage;
+}, true);
+
+expenseForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  errorMessage.textContent = addExpense(
+    document.querySelector("#expense-description").value,
+    document.querySelector("#expense-amount").value,
+    document.querySelector("#expense-category").value,
+    dateInput.value
+  );
+});
 
 populateCategoryDropdown();
 render();
