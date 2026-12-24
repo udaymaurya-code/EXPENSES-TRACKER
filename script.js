@@ -256,6 +256,42 @@ function calculateBarSizes(categoryTotals, chartWidth, chartHeight) {
   };
 }
 
+function getFilteredExpenses() {
+  if (monthFilter.value === "all") {
+    return [...expenses];
+  }
+
+  return expenses.filter((expense) => expense.date.slice(0, 7) === monthFilter.value);
+}
+
+function populateMonthFilter() {
+  const selectedMonth = monthFilter.value || "all";
+  const availableMonths = [...new Set(expenses.map((expense) => expense.date.slice(0, 7)))]
+    .sort((a, b) => b.localeCompare(a));
+
+  monthFilter.replaceChildren();
+  const allMonthsOption = document.createElement("option");
+  allMonthsOption.value = "all";
+  allMonthsOption.textContent = "All months";
+  monthFilter.append(allMonthsOption);
+
+  for (const month of availableMonths) {
+    const [year, monthNumber] = month.split("-").map(Number);
+    const option = document.createElement("option");
+    option.value = month;
+    option.textContent = new Intl.DateTimeFormat(undefined, {
+      month: "long",
+      year: "numeric",
+      timeZone: "UTC"
+    }).format(new Date(Date.UTC(year, monthNumber - 1, 1)));
+    monthFilter.append(option);
+  }
+
+  monthFilter.value = selectedMonth === "all" || availableMonths.includes(selectedMonth)
+    ? selectedMonth
+    : "all";
+}
+
 function renderChart() {
   const canvas = document.querySelector("#expense-chart");
   const context = canvas.getContext("2d");
@@ -269,9 +305,8 @@ function renderChart() {
   const width = Math.max(240, canvas.clientWidth);
   const height = 360;
   const pixelRatio = window.devicePixelRatio || 1;
-  const chartExpenses = expenses.filter((expense) =>
-    expense.date.slice(5, 7) === monthFilter.value && expense.currency === "INR"
-  );
+  const chartExpenses = getFilteredExpenses()
+    .filter((expense) => expense.currency === "INR");
   const categoryTotals = CATEGORIES.map((category) => ({
     ...category,
     amountPaise: chartExpenses
@@ -323,9 +358,11 @@ function renderChart() {
 }
 
 function render() {
+  populateMonthFilter();
   const expenseList = document.querySelector("#expense-list");
   const emptyListMessage = document.querySelector("#empty-list-message");
-  const newestFirst = [...expenses].sort((a, b) => b.date.localeCompare(a.date));
+  const filteredExpenses = getFilteredExpenses();
+  const newestFirst = filteredExpenses.sort((a, b) => b.date.localeCompare(a.date));
 
   expenseList.replaceChildren();
   emptyListMessage.hidden = newestFirst.length > 0;
@@ -395,7 +432,7 @@ function render() {
     );
   document.querySelector("#summary-total").textContent =
     totalLabels.length > 0 ? totalLabels.join(" · ") : "₹0.00";
-  document.querySelector("#summary-count").textContent = String(expenses.length);
+  document.querySelector("#summary-count").textContent = String(filteredExpenses.length);
 
   const topCategories = ["INR", "USD"].flatMap((currency) => {
     let topCategory = "";
@@ -419,18 +456,62 @@ function render() {
   renderChart();
 }
 
+function escapeCsvField(value) {
+  return `"${String(value).replace(/"/g, '""')}"`;
+}
+
+function buildExpensesCsv(shownExpenses) {
+  const rows = [
+    ["Date", "Description", "Category", "Amount"],
+    ...shownExpenses.map((expense) => {
+      const description = /^[=+\-@]/.test(expense.description)
+        ? `'${expense.description}`
+        : expense.description;
+      return [
+        expense.date,
+        description,
+        expense.category,
+        formatRupees(expense.amountPaise)
+      ];
+    })
+  ];
+
+  return rows.map((row) => row.map(escapeCsvField).join(",")).join("\r\n");
+}
+
+function exportExpenses(expensesToExport = getFilteredExpenses()) {
+  if (expensesToExport.length === 0) {
+    errorMessage.textContent = "Nothing to export.";
+    return;
+  }
+
+  const newestFirst = [...expensesToExport].sort((a, b) => b.date.localeCompare(a.date));
+  const csv = buildExpensesCsv(newestFirst);
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+  const downloadUrl = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = downloadUrl;
+  link.download = "expenses.csv";
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+  errorMessage.textContent = "";
+}
+
 const expenseForm = document.querySelector("#expense-form");
 const errorMessage = document.querySelector("#error-message");
 const dateInput = document.querySelector("#expense-date");
 const monthFilter = document.querySelector("#month-filter");
+document.querySelector("#export-csv").addEventListener("click", () => exportExpenses());
 const today = new Date();
 dateInput.value = [
   today.getFullYear(),
   String(today.getMonth() + 1).padStart(2, "0"),
   String(today.getDate()).padStart(2, "0")
 ].join("-");
-monthFilter.value = String(today.getMonth() + 1).padStart(2, "0");
-monthFilter.addEventListener("change", renderChart);
+monthFilter.value = "all";
+monthFilter.addEventListener("change", render);
 
 expenseForm.addEventListener("invalid", (event) => {
   errorMessage.textContent = event.target.validationMessage;
