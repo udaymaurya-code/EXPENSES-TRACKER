@@ -464,12 +464,13 @@ function buildExpensesCsv(shownExpenses) {
   const rows = [
     ["Date", "Description", "Category", "Amount"],
     ...shownExpenses.map((expense) => {
-      const description = /^[=+\-@]/.test(expense.description)
-        ? `'${expense.description}`
-        : expense.description;
+      const description = String(expense.description);
+      const safeDescription = /^[\s\u0000-\u001f\u007f-\u009f]*[=+\-@]/.test(description)
+        ? `'${description}`
+        : description;
       return [
         expense.date,
-        description,
+        safeDescription,
         expense.category,
         formatRupees(expense.amountPaise)
       ];
