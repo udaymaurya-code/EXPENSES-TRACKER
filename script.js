@@ -95,6 +95,9 @@ function render() {
   expenseList.replaceChildren();
   emptyListMessage.hidden = newestFirst.length > 0;
 
+  let totalPaise = 0;
+  const categoryTotals = new Map();
+
   for (const expense of newestFirst) {
     const item = document.createElement("li");
     const details = document.createElement("p");
@@ -109,7 +112,26 @@ function render() {
     }
 
     expenseList.append(item);
+    totalPaise += expense.amountPaise;
+    categoryTotals.set(
+      expense.category,
+      (categoryTotals.get(expense.category) || 0) + expense.amountPaise
+    );
   }
+
+  document.querySelector("#summary-total").textContent =
+    `₹${formatRupees(totalPaise)}`;
+  document.querySelector("#summary-count").textContent = String(expenses.length);
+
+  let topCategory = "-";
+  let topCategoryPaise = 0;
+  for (const [category, amountPaise] of categoryTotals) {
+    if (amountPaise > topCategoryPaise) {
+      topCategory = category;
+      topCategoryPaise = amountPaise;
+    }
+  }
+  document.querySelector("#summary-top-category").textContent = topCategory;
 }
 
 const expenseForm = document.querySelector("#expense-form");
