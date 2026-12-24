@@ -233,6 +233,29 @@ function addExpense(desc, amountText, category, date) {
   return "";
 }
 
+function calculateBarSizes(categoryTotals, chartWidth, chartHeight) {
+  const margins = { top: 36, right: 12, bottom: 96, left: 12 };
+  const plotWidth = chartWidth - margins.left - margins.right;
+  const plotHeight = chartHeight - margins.top - margins.bottom;
+  const gap = 8;
+  const barWidth = (plotWidth - gap * (categoryTotals.length - 1)) / categoryTotals.length;
+  const maxAmount = Math.max(...categoryTotals.map((item) => item.amountPaise));
+
+  return {
+    plotBottom: margins.top + plotHeight,
+    bars: categoryTotals.map((item, index) => {
+      const height = (item.amountPaise / maxAmount) * plotHeight;
+      return {
+        ...item,
+        x: margins.left + index * (barWidth + gap),
+        y: margins.top + plotHeight - height,
+        width: barWidth,
+        height
+      };
+    })
+  };
+}
+
 function renderChart() {
   const canvas = document.querySelector("#expense-chart");
   const context = canvas.getContext("2d");
@@ -242,86 +265,60 @@ function renderChart() {
   }
 
   canvas.style.width = "100%";
-  canvas.style.height = "320px";
+  canvas.style.height = "360px";
   const width = Math.max(240, canvas.clientWidth);
+  const height = 360;
   const pixelRatio = window.devicePixelRatio || 1;
   const chartExpenses = expenses.filter((expense) =>
-    expense.date.slice(5, 7) === monthFilter.value
+    expense.date.slice(5, 7) === monthFilter.value && expense.currency === "INR"
   );
-  const currencyTotals = new Map();
-
-  for (const expense of chartExpenses) {
-    if (!currencyTotals.has(expense.currency)) {
-      currencyTotals.set(expense.currency, new Map());
-    }
-    const totals = currencyTotals.get(expense.currency);
-    totals.set(
-      expense.category,
-      (totals.get(expense.category) || 0) + expense.amountPaise
-    );
-  }
-
-  const currencies = ["INR", "USD"].filter((currency) => currencyTotals.has(currency));
-  const chartRows = currencies.flatMap((currency) =>
-    CATEGORIES
-      .filter((category) => currencyTotals.get(currency).has(category.name))
-      .map((category) => ({ category, currency }))
-  );
-  const rowHeight = 30;
-  const groupHeadingHeight = 26;
-  const groupGaps = Math.max(0, currencies.length - 1) * 12;
-  const chartHeight = chartRows.length === 0
-    ? 240
-    : Math.max(240, 24 + chartRows.length * rowHeight +
-      currencies.length * groupHeadingHeight + groupGaps);
+  const categoryTotals = CATEGORIES.map((category) => ({
+    ...category,
+    amountPaise: chartExpenses
+      .filter((expense) => expense.category === category.name)
+      .reduce((total, expense) => total + expense.amountPaise, 0)
+  })).filter((category) => category.amountPaise > 0);
 
   canvas.width = Math.round(width * pixelRatio);
-  canvas.height = Math.round(chartHeight * pixelRatio);
+  canvas.height = Math.round(height * pixelRatio);
   context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
-  context.clearRect(0, 0, width, chartHeight);
+  context.clearRect(0, 0, width, height);
   context.fillStyle = "#1f2937";
-  context.font = "14px Arial, Helvetica, sans-serif";
+  context.font = "bold 14px Arial, Helvetica, sans-serif";
+  context.fillText("INR", 12, 20);
 
-  if (chartRows.length === 0) {
-    context.fillText("No expenses for this month.", 0, 24);
+  if (categoryTotals.length === 0) {
+    context.font = "14px Arial, Helvetica, sans-serif";
+    context.fillText("No expenses for this month.", 12, 48);
     return;
   }
 
-  const labelWidth = Math.min(150, Math.max(110, width * 0.3));
-  const valueWidth = 86;
-  const barWidth = Math.max(30, width - labelWidth - valueWidth - 12);
-  let y = 20;
+  const { bars, plotBottom } = calculateBarSizes(categoryTotals, width, height);
+  context.strokeStyle = "#9ca3af";
+  context.beginPath();
+  context.moveTo(12, plotBottom);
+  context.lineTo(width - 12, plotBottom);
+  context.stroke();
 
-  for (const currency of currencies) {
-    const totals = currencyTotals.get(currency);
-    const maxAmount = Math.max(...totals.values());
+  for (const bar of bars) {
+    context.fillStyle = bar.color;
+    context.fillRect(bar.x, bar.y, bar.width, bar.height);
+
     context.fillStyle = "#1f2937";
-    context.font = "bold 14px Arial, Helvetica, sans-serif";
-    context.fillText(currency, 0, y);
-    y += groupHeadingHeight;
+    context.font = "12px Arial, Helvetica, sans-serif";
+    context.textAlign = "center";
+    context.fillText(
+      `₹${formatRupees(bar.amountPaise)}`,
+      bar.x + bar.width / 2,
+      Math.max(34, bar.y - 6)
+    );
 
-    for (const category of CATEGORIES) {
-      const amountPaise = totals.get(category.name);
-      if (amountPaise === undefined) {
-        continue;
-      }
-
-      const barLength = (amountPaise / maxAmount) * barWidth;
-      context.fillStyle = "#1f2937";
-      context.font = "13px Arial, Helvetica, sans-serif";
-      context.fillText(category.name, 0, y + 14);
-      context.fillStyle = category.color;
-      context.fillRect(labelWidth, y + 4, barLength, 16);
-      context.fillStyle = "#1f2937";
-      context.fillText(
-        `${currency === "INR" ? "₹" : "$"}${formatRupees(amountPaise)}`,
-        labelWidth + barWidth + 8,
-        y + 14
-      );
-      y += rowHeight;
-    }
-
-    y += 12;
+    context.save();
+    context.translate(bar.x + bar.width / 2, plotBottom + 10);
+    context.rotate(-Math.PI / 3);
+    context.textAlign = "right";
+    context.fillText(bar.name, 0, 0);
+    context.restore();
   }
 }
 
