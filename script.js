@@ -10,6 +10,7 @@ const CATEGORIES = [
 ];
 
 const expenses = [];
+const STORAGE_KEY = "expense-tracker-expenses";
 
 function formatRupees(amountPaise) {
   const rupees = Math.floor(amountPaise / 100);
@@ -45,6 +46,46 @@ function parseAmountToPaise(amountText) {
   return amountPaise;
 }
 
+function isStoredExpense(expense) {
+  return expense !== null &&
+    typeof expense === "object" &&
+    typeof expense.description === "string" &&
+    Number.isSafeInteger(expense.amountPaise) &&
+    expense.amountPaise > 0 &&
+    CATEGORIES.some((category) => category.name === expense.category) &&
+    isValidDate(expense.date) &&
+    expense.currency === "INR";
+}
+
+function loadExpenses() {
+  try {
+    const storedExpenses = localStorage.getItem(STORAGE_KEY);
+    if (storedExpenses === null) {
+      return [];
+    }
+
+    const parsedExpenses = JSON.parse(storedExpenses);
+    if (!Array.isArray(parsedExpenses) || !parsedExpenses.every(isStoredExpense)) {
+      throw new Error("Saved expense data has an invalid format.");
+    }
+    return parsedExpenses;
+  } catch (error) {
+    console.error("Could not load saved expenses.", error);
+    errorMessage.textContent = "Saved expenses could not be loaded.";
+    return [];
+  }
+}
+
+function saveExpenses() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(expenses));
+    return "";
+  } catch (error) {
+    console.error("Could not save expenses.", error);
+    return "Expenses could not be saved in this browser.";
+  }
+}
+
 function populateCategoryDropdown() {
   const categorySelect = document.querySelector("#expense-category");
   categorySelect.replaceChildren();
@@ -76,13 +117,20 @@ function addExpense(desc, amountText, category, date) {
     return "Enter an amount greater than zero with no more than two decimal places.";
   }
 
-  expenses.push({
+  const expense = {
     description: String(desc).trim(),
     amountPaise,
     category,
     date,
     currency: "INR"
-  });
+  };
+  expenses.push(expense);
+  const saveError = saveExpenses();
+  if (saveError) {
+    expenses.pop();
+    return saveError;
+  }
+
   render();
   return "";
 }
@@ -111,6 +159,32 @@ function render() {
       item.append(description);
     }
 
+    const deleteButton = document.createElement("button");
+    deleteButton.type = "button";
+    deleteButton.textContent = "Delete";
+    deleteButton.addEventListener("click", () => {
+      if (!window.confirm("Delete this expense?")) {
+        return;
+      }
+
+      const expenseIndex = expenses.indexOf(expense);
+      if (expenseIndex === -1) {
+        return;
+      }
+
+      const [deletedExpense] = expenses.splice(expenseIndex, 1);
+      const saveError = saveExpenses();
+      if (saveError) {
+        expenses.splice(expenseIndex, 0, deletedExpense);
+        render();
+        errorMessage.textContent = saveError;
+        return;
+      }
+
+      errorMessage.textContent = "";
+      render();
+    });
+    item.append(deleteButton);
     expenseList.append(item);
     totalPaise += expense.amountPaise;
     categoryTotals.set(
@@ -159,4 +233,5 @@ expenseForm.addEventListener("submit", (event) => {
 });
 
 populateCategoryDropdown();
+expenses.push(...loadExpenses());
 render();
